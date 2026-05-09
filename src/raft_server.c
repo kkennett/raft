@@ -1088,8 +1088,20 @@ int raft_msg_entry_response_committed(raft_server_t* me_,
 {
     raft_entry_t* ety = raft_get_entry_from_idx(me_, r->idx);
     if (!ety)
+    {
+        if (r->idx <= raft_get_snapshot_last_idx(me_))
+        {
+            /* entry committed and compacted into the snapshot. Treat as committed. */
+            if (r->term != raft_get_snapshot_last_term(me_))
+            {
+                /* entry from another leader has invalidated this entry message before it was committed */
+                return -1;
+            }
+            return 1;
+        }
         return 0;
-
+    }
+    
     /* entry from another leader has invalidated this entry message */
     if (r->term != ety->term)
         return -1;
